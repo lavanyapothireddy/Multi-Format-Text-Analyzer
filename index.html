@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Format Text Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f1a;
+    --bg2: #131629;
+    --bg3: #1a1e35;
+    --bg4: #1f2440;
+    --surface: #242844;
+    --surface2: #2c3154;
+    --border: #2e3460;
+    --border2: #3d4475;
+
+    --indigo: #6366f1;
+    --indigo-l: #818cf8;
+    --indigo-d: #4f46e5;
+    --cyan: #22d3ee;
+    --cyan-d: #0891b2;
+    --emerald: #10b981;
+    --emerald-d: #059669;
+    --amber: #f59e0b;
+    --amber-d: #d97706;
+    --rose: #f43f5e;
+    --rose-d: #e11d48;
+    --violet: #a855f7;
+    --violet-d: #9333ea;
+    --orange: #f97316;
+
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Background decoration ── */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(99,102,241,.18) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -200px; right: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(168,85,247,.12) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: center; gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--indigo), var(--violet));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; flex-shrink: 0;
+    box-shadow: 0 0 24px rgba(99,102,241,.4);
+  }
+  .header-text h1 {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 800;
+    background: linear-gradient(90deg, #e2e8f0, #818cf8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header-text p { font-size: 13px; color: var(--text3); margin-top: 2px; }
+  .header-badges { margin-left: auto; display: flex; gap: 6px; }
+  .hbadge {
+    font-size: 11px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid; font-weight: 500; letter-spacing: .02em;
+  }
+  .hbadge-indigo { background: rgba(99,102,241,.15); border-color: rgba(99,102,241,.4); color: var(--indigo-l); }
+  .hbadge-cyan   { background: rgba(34,211,238,.1);  border-color: rgba(34,211,238,.35); color: var(--cyan); }
+
+  /* ── Tab nav ── */
+  .tab-nav {
+    display: flex; gap: 4px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 5px;
+    margin-bottom: 1.5rem;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    flex: 1; min-width: 120px;
+    padding: 9px 14px;
+    border: none; border-radius: var(--radius);
+    background: transparent;
+    color: var(--text3);
+    font-family: var(--font-body);
+    font-size: 13px; font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--surface); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--indigo-d), var(--violet-d));
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(99,102,241,.35);
+  }
+  .tab-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  /* ── Panel ── */
+  .panel { display: none; animation: fadeIn .2s; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: none; } }
+
+  /* ── Editor ── */
+  .editor-wrap {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: var(--bg2);
+  }
+  .editor-topbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+  .editor-tabs { display: flex; gap: 4px; }
+  .etab {
+    font-size: 12px; padding: 4px 12px; border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent; color: var(--text3);
+    cursor: pointer; font-family: var(--font-body); font-weight: 500;
+    transition: all .15s;
+  }
+  .etab.active { background: var(--surface2); border-color: var(--border2); color: var(--text); }
+  .editor-actions { margin-left: auto; display: flex; gap: 6px; }
+  .btn-sm {
+    font-size: 12px; padding: 5px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2);
+    background: var(--surface); color: var(--text2);
+    cursor: pointer; font-family: var(--font-body); font-weight: 500;
+    display: flex; align-items: center; gap: 5px;
+    transition: all .15s;
+  }
+  .btn-sm:hover { background: var(--surface2); color: var(--text); border-color: var(--indigo); }
+  .btn-sm.danger:hover { border-color: var(--rose); color: var(--rose); }
+  .btn-sm.accent {
+    background: linear-gradient(135deg, var(--indigo-d), var(--violet-d));
+    border-color: transparent; color: #fff;
+  }
+  .btn-sm.accent:hover { opacity: .88; }
+
+  .fmt-select {
+    font-size: 12px; padding: 5px 10px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text2); font-family: var(--font-body); cursor: pointer;
+  }
+  .fmt-select:focus { outline: none; border-color: var(--indigo); }
+
+  textarea.main-input {
+    width: 100%; min-height: 220px; padding: 16px;
+    background: var(--bg2); color: var(--text);
+    border: none; outline: none;
+    font-family: 'DM Mono', 'Fira Code', monospace;
+    font-size: 13.5px; line-height: 1.7; resize: vertical;
+  }
+  textarea.main-input::placeholder { color: var(--text3); }
+
+  .preview-pane {
+    min-height: 220px; padding: 16px;
+    font-size: 14px; line-height: 1.75;
+    display: none;
+  }
+  .preview-pane h1 { font-size: 22px; font-weight: 700; margin-bottom: .5rem; color: var(--indigo-l); }
+  .preview-pane h2 { font-size: 18px; font-weight: 600; margin-bottom: .4rem; color: var(--cyan); }
+  .preview-pane h3 { font-size: 15px; font-weight: 600; margin-bottom: .3rem; color: var(--text); }
+  .preview-pane code { font-family: monospace; font-size: 12px; background: var(--surface); padding: 1px 6px; border-radius: 4px; color: var(--amber); }
+  .preview-pane strong { color: var(--text); font-weight: 600; }
+  .preview-pane a { color: var(--cyan); text-decoration: underline; }
+  .preview-pane li { margin-left: 1.2rem; }
+  .preview-pane table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .preview-pane th { background: var(--surface); padding: 7px 10px; text-align: left; border: 1px solid var(--border); color: var(--indigo-l); }
+  .preview-pane td { padding: 7px 10px; border: 1px solid var(--border); }
+  .preview-pane pre { background: var(--surface); padding: 12px; border-radius: var(--radius-sm); font-family: monospace; font-size: 12px; overflow-x: auto; }
+
+  /* JSON syntax */
+  .json-key { color: #818cf8; }
+  .json-str { color: #34d399; }
+  .json-num { color: #fbbf24; }
+  .json-bool { color: #f87171; }
+  .json-null { color: #94a3b8; }
+
+  .statusbar {
+    display: flex; flex-wrap: wrap; gap: 6px 18px;
+    padding: 8px 16px;
+    background: var(--bg3); border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text3);
+    align-items: center;
+  }
+  .stat-item { display: flex; align-items: center; gap: 5px; }
+  .stat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .sd-indigo { background: var(--indigo); }
+  .sd-cyan   { background: var(--cyan); }
+  .sd-emerald{ background: var(--emerald); }
+  .sd-amber  { background: var(--amber); }
+  .sd-violet { background: var(--violet); }
+  .sd-rose   { background: var(--rose); }
+
+  /* ── Format badge ── */
+  .fmt-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    padding: 4px 12px; border-radius: 999px; border: 1px solid;
+    text-transform: uppercase; margin-bottom: 14px;
+  }
+  .fb-plain    { background: rgba(148,163,184,.1); border-color: rgba(148,163,184,.3); color: #94a3b8; }
+  .fb-markdown { background: rgba(99,102,241,.15); border-color: rgba(99,102,241,.4); color: var(--indigo-l); }
+  .fb-json     { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); color: var(--emerald); }
+  .fb-csv      { background: rgba(34,211,238,.12); border-color: rgba(34,211,238,.35); color: var(--cyan); }
+  .fb-html     { background: rgba(245,158,11,.12); border-color: rgba(245,158,11,.4); color: var(--amber); }
+  .fb-xml      { background: rgba(249,115,22,.12); border-color: rgba(249,115,22,.4); color: var(--orange); }
+  .fb-yaml     { background: rgba(168,85,247,.15); border-color: rgba(168,85,247,.4); color: var(--violet); }
+  .fb-code     { background: rgba(244,63,94,.12); border-color: rgba(244,63,94,.4); color: var(--rose); }
+
+  /* ── Metrics grid ── */
+  .metrics-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr));
+    gap: 12px; margin: 1.25rem 0;
+  }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s, transform .2s;
+  }
+  .metric-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .metric-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .mc-indigo::before { background: linear-gradient(90deg, var(--indigo), var(--violet)); }
+  .mc-cyan::before   { background: linear-gradient(90deg, var(--cyan-d), var(--cyan)); }
+  .mc-emerald::before{ background: linear-gradient(90deg, var(--emerald-d), var(--emerald)); }
+  .mc-amber::before  { background: linear-gradient(90deg, var(--amber-d), var(--amber)); }
+  .mc-violet::before { background: linear-gradient(90deg, var(--violet-d), var(--violet)); }
+  .mc-rose::before   { background: linear-gradient(90deg, var(--rose-d), var(--rose)); }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .metric-value { font-family: var(--font-display); font-size: 26px; font-weight: 800; line-height: 1; }
+  .mv-indigo { color: var(--indigo-l); }
+  .mv-cyan   { color: var(--cyan); }
+  .mv-emerald{ color: var(--emerald); }
+  .mv-amber  { color: var(--amber); }
+  .mv-violet { color: var(--violet); }
+  .mv-rose   { color: var(--rose); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* ── Analysis grid ── */
+  .analysis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media(max-width:680px) { .analysis-grid { grid-template-columns: 1fr; } }
+  .acard {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 16px;
+  }
+  .acard-title {
+    font-family: var(--font-display); font-size: 13px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--text3);
+    margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .acard-title span { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .ct-indigo { background: var(--indigo); box-shadow: 0 0 6px var(--indigo); }
+  .ct-cyan   { background: var(--cyan);   box-shadow: 0 0 6px var(--cyan); }
+  .ct-emerald{ background: var(--emerald); box-shadow: 0 0 6px var(--emerald); }
+  .ct-amber  { background: var(--amber);  box-shadow: 0 0 6px var(--amber); }
+  .ct-violet { background: var(--violet); box-shadow: 0 0 6px var(--violet); }
+  .ct-rose   { background: var(--rose);   box-shadow: 0 0 6px var(--rose); }
+
+  /* Freq chart */
+  .freq-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+  .freq-word { min-width: 88px; font-family: monospace; color: var(--text); }
+  .freq-track { flex: 1; height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .freq-fill { height: 100%; border-radius: 3px; transition: width .5s cubic-bezier(.4,0,.2,1); }
+  .freq-count { min-width: 24px; text-align: right; color: var(--text3); font-size: 12px; }
+
+  /* Readability */
+  .ri { display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .ri:last-child { border-bottom: none; }
+  .ri-key { color: var(--text2); }
+  .ri-val { font-weight: 500; color: var(--text); }
+
+  /* Sentiment */
+  .sent-badge {
+    display: inline-block; font-size: 13px; font-weight: 700;
+    padding: 4px 14px; border-radius: 999px; margin-bottom: 12px;
+  }
+  .sent-positive { background: rgba(16,185,129,.15); color: var(--emerald); border: 1px solid rgba(16,185,129,.4); }
+  .sent-negative { background: rgba(244,63,94,.15); color: var(--rose); border: 1px solid rgba(244,63,94,.4); }
+  .sent-neutral  { background: rgba(148,163,184,.1); color: var(--text2); border: 1px solid rgba(148,163,184,.3); }
+  .sent-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+  .sent-label { min-width: 62px; color: var(--text2); }
+  .sent-track { flex: 1; height: 8px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+  .sent-fill { height: 100%; border-radius: 4px; transition: width .5s; }
+  .sf-green { background: linear-gradient(90deg, var(--emerald-d), var(--emerald)); }
+  .sf-red   { background: linear-gradient(90deg, var(--rose-d), var(--rose)); }
+  .sf-gray  { background: linear-gradient(90deg, #475569, #64748b); }
+  .sent-count { min-width: 24px; text-align: right; color: var(--text3); }
+
+  /* Char breakdown */
+  .char-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .char-tile {
+    background: var(--surface); border-radius: var(--radius-sm);
+    padding: 10px; text-align: center;
+    border: 1px solid var(--border);
+  }
+  .char-tile-val { font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+  .char-tile-lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; }
+
+  /* ── Transform ── */
+  .section-label {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--text3); margin-bottom: 8px;
+  }
+  .transform-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .t-btn {
+    font-size: 12px; padding: 6px 13px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2); background: var(--surface);
+    color: var(--text2); cursor: pointer; font-family: var(--font-body);
+    transition: all .15s;
+  }
+  .t-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--indigo-l); }
+  .t-btn.t-case:hover  { border-color: var(--indigo-l); color: var(--indigo-l); }
+  .t-btn.t-space:hover { border-color: var(--cyan);     color: var(--cyan); }
+  .t-btn.t-content:hover{ border-color: var(--emerald); color: var(--emerald); }
+
+  /* ── Output box ── */
+  .output-box {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+    font-family: monospace; font-size: 13px;
+    min-height: 80px; white-space: pre-wrap; word-break: break-all;
+    color: var(--text); line-height: 1.6;
+    position: relative;
+  }
+  .output-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+
+  /* ── Textarea generic ── */
+  textarea.t-area {
+    width: 100%; padding: 12px 14px;
+    background: var(--bg3); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    font-family: monospace; font-size: 13px; line-height: 1.6;
+    resize: vertical; outline: none; transition: border-color .2s;
+  }
+  textarea.t-area:focus { border-color: var(--indigo); }
+  textarea.t-area::placeholder { color: var(--text3); }
+
+  /* ── Compare ── */
+  .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .diff-toolbar { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .diff-line { font-family: monospace; font-size: 12.5px; padding: 3px 10px; border-radius: 4px; white-space: pre-wrap; word-break: break-word; margin: 1px 0; }
+  .diff-add { background: rgba(16,185,129,.12); color: var(--emerald); border-left: 3px solid var(--emerald); }
+  .diff-remove { background: rgba(244,63,94,.1); color: var(--rose); border-left: 3px solid var(--rose); }
+  .diff-same { color: var(--text3); border-left: 3px solid transparent; }
+  .diff-out { max-height: 280px; overflow-y: auto; }
+
+  .compare-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 12px; }
+
+  /* ── Encode ── */
+  .encode-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+
+  /* ── Search ── */
+  .search-row { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .s-input {
+    flex: 1; min-width: 160px; padding: 8px 12px;
+    background: var(--bg3); color: var(--text);
+    border: 1px solid var(--border2); border-radius: var(--radius-sm);
+    font-family: var(--font-body); font-size: 13px; outline: none;
+    transition: border-color .2s;
+  }
+  .s-input:focus { border-color: var(--indigo); }
+  .s-input::placeholder { color: var(--text3); }
+  label.toggle { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text2); cursor: pointer; }
+  label.toggle input { accent-color: var(--indigo); }
+  .search-stats { font-size: 13px; color: var(--amber); margin-bottom: 8px; min-height: 20px; }
+  mark.hit { background: rgba(245,158,11,.28); color: var(--amber); border-radius: 3px; padding: 0 2px; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── Section spacer ── */
+  .section { margin-bottom: 18px; }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 2rem; color: var(--text3); font-size: 14px; }
+  .empty svg { width: 40px; height: 40px; margin: 0 auto 8px; display: block; opacity: .4; }
+
+  /* ── Glow accents on key cards ── */
+  .acard.glow-indigo { box-shadow: 0 0 0 1px var(--border), inset 0 0 30px rgba(99,102,241,.05); }
+  .acard.glow-cyan   { box-shadow: 0 0 0 1px var(--border), inset 0 0 30px rgba(34,211,238,.04); }
+  .acard.glow-emerald{ box-shadow: 0 0 0 1px var(--border), inset 0 0 30px rgba(16,185,129,.04); }
+  .acard.glow-amber  { box-shadow: 0 0 0 1px var(--border), inset 0 0 30px rgba(245,158,11,.04); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">⚡</div>
+    <div class="header-text">
+      <h1>Multi-Format Text Analyzer</h1>
+      <p>Analyze · Transform · Compare · Encode · Search</p>
+    </div>
+    <div class="header-badges">
+      <span class="hbadge hbadge-indigo">v2.0</span>
+      <span class="hbadge hbadge-cyan">Free</span>
+    </div>
+  </div>
+
+  <!-- TAB NAV -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('analyze',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Analyze
+    </button>
+    <button class="tab-btn" onclick="switchTab('transform',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9m0 0l-3-3m3 3l3-3M12 21v-9m0 0l-3 3m3-3l3 3"/></svg>
+      Transform
+    </button>
+    <button class="tab-btn" onclick="switchTab('compare',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Compare
+    </button>
+    <button class="tab-btn" onclick="switchTab('encode',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      Encode / Decode
+    </button>
+    <button class="tab-btn" onclick="switchTab('search',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      Search & Replace
+    </button>
+  </div>
+
+  <!-- ══════════════ ANALYZE ══════════════ -->
+  <div id="tab-analyze" class="panel active">
+    <div id="detectedBadge" class="fmt-badge fb-plain">● Plain Text</div>
+
+    <div class="editor-wrap">
+      <div class="editor-topbar">
+        <div class="editor-tabs">
+          <button class="etab active" onclick="showEditorTab('edit',this)">Edit</button>
+          <button class="etab" onclick="showEditorTab('preview',this)">Preview</button>
+        </div>
+        <select class="fmt-select" id="fmtOverride" onchange="analyze()">
+          <option value="auto">Auto-detect</option>
+          <option value="plain">Plain Text</option>
+          <option value="markdown">Markdown</option>
+          <option value="json">JSON</option>
+          <option value="csv">CSV</option>
+          <option value="html">HTML</option>
+          <option value="xml">XML</option>
+          <option value="yaml">YAML</option>
+          <option value="code">Code</option>
+        </select>
+        <div class="editor-actions">
+          <button class="btn-sm accent" onclick="loadSample()">▶ Sample</button>
+          <button class="btn-sm" onclick="copyMain()">⎘ Copy</button>
+          <button class="btn-sm danger" onclick="clearAll()">✕ Clear</button>
+        </div>
+      </div>
+      <div id="editPane">
+        <textarea class="main-input" id="mainInput" placeholder="Paste or type your text here — Markdown, JSON, CSV, HTML, YAML, code, or plain text…" oninput="analyze()"></textarea>
+      </div>
+      <div id="previewPane" class="preview-pane"></div>
+      <div class="statusbar">
+        <span class="stat-item"><span class="stat-dot sd-indigo"></span><span id="sWords">0 words</span></span>
+        <span class="stat-item"><span class="stat-dot sd-cyan"></span><span id="sChars">0 chars</span></span>
+        <span class="stat-item"><span class="stat-dot sd-emerald"></span><span id="sLines">0 lines</span></span>
+        <span class="stat-item"><span class="stat-dot sd-amber"></span><span id="sSents">0 sentences</span></span>
+        <span class="stat-item"><span class="stat-dot sd-violet"></span><span id="sRead">~0 min read</span></span>
+        <span class="stat-item"><span class="stat-dot sd-rose"></span><span id="sBytes">0 bytes</span></span>
+      </div>
+    </div>
+
+    <div id="analysisPanels" style="display:none;">
+      <div class="metrics-grid" id="metricsGrid"></div>
+
+      <div class="analysis-grid">
+        <div class="acard glow-indigo">
+          <div class="acard-title"><span class="ct-indigo"></span>Top words</div>
+          <div id="freqPanel"></div>
+        </div>
+        <div class="acard glow-cyan">
+          <div class="acard-title"><span class="ct-cyan"></span>Readability</div>
+          <div id="readPanel"></div>
+        </div>
+        <div class="acard glow-emerald">
+          <div class="acard-title"><span class="ct-emerald"></span>Sentiment</div>
+          <div id="sentPanel"></div>
+        </div>
+        <div class="acard glow-amber">
+          <div class="acard-title"><span class="ct-amber"></span>Format details</div>
+          <div id="fmtPanel"></div>
+        </div>
+      </div>
+
+      <div class="analysis-grid" style="margin-top:14px;">
+        <div class="acard">
+          <div class="acard-title"><span class="ct-violet"></span>Character breakdown</div>
+          <div class="char-grid" id="charGrid"></div>
+        </div>
+        <div class="acard">
+          <div class="acard-title"><span class="ct-rose"></span>Keyword density</div>
+          <div id="densityPanel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TRANSFORM ══════════════ -->
+  <div id="tab-transform" class="panel">
+    <div class="section">
+      <textarea class="t-area" id="transformInput" rows="8" placeholder="Paste text to transform, or use the Analyze tab text…" oninput="syncTx()"></textarea>
+    </div>
+
+    <div class="section">
+      <div class="section-label" style="color:var(--indigo-l);">⬡ Case transforms</div>
+      <div class="transform-grid">
+        <button class="t-btn t-case" onclick="tx('upper')">UPPER CASE</button>
+        <button class="t-btn t-case" onclick="tx('lower')">lower case</button>
+        <button class="t-btn t-case" onclick="tx('title')">Title Case</button>
+        <button class="t-btn t-case" onclick="tx('sentence')">Sentence case</button>
+        <button class="t-btn t-case" onclick="tx('camel')">camelCase</button>
+        <button class="t-btn t-case" onclick="tx('snake')">snake_case</button>
+        <button class="t-btn t-case" onclick="tx('kebab')">kebab-case</button>
+        <button class="t-btn t-case" onclick="tx('pascal')">PascalCase</button>
+        <button class="t-btn t-case" onclick="tx('alternate')">aLtErNaTe</button>
+        <button class="t-btn t-case" onclick="tx('constant')">CONSTANT_CASE</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label" style="color:var(--cyan);">⬡ Whitespace & lines</div>
+      <div class="transform-grid">
+        <button class="t-btn t-space" onclick="tx('trim')">Trim spaces</button>
+        <button class="t-btn t-space" onclick="tx('collapse')">Collapse whitespace</button>
+        <button class="t-btn t-space" onclick="tx('removeBlanks')">Remove blank lines</button>
+        <button class="t-btn t-space" onclick="tx('sortAZ')">Sort lines A→Z</button>
+        <button class="t-btn t-space" onclick="tx('sortZA')">Sort lines Z→A</button>
+        <button class="t-btn t-space" onclick="tx('dedupe')">Remove duplicates</button>
+        <button class="t-btn t-space" onclick="tx('reverse')">Reverse text</button>
+        <button class="t-btn t-space" onclick="tx('reverseLines')">Reverse lines</button>
+        <button class="t-btn t-space" onclick="tx('shuffle')">Shuffle lines</button>
+        <button class="t-btn t-space" onclick="tx('numberLines')">Number lines</button>
+        <button class="t-btn t-space" onclick="tx('wrap80')">Wrap at 80 chars</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label" style="color:var(--emerald);">⬡ Extract & convert</div>
+      <div class="transform-grid">
+        <button class="t-btn t-content" onclick="tx('stripHtml')">Strip HTML tags</button>
+        <button class="t-btn t-content" onclick="tx('stripMd')">Strip Markdown</button>
+        <button class="t-btn t-content" onclick="tx('extractUrls')">Extract URLs</button>
+        <button class="t-btn t-content" onclick="tx('extractEmails')">Extract emails</button>
+        <button class="t-btn t-content" onclick="tx('extractNums')">Extract numbers</button>
+        <button class="t-btn t-content" onclick="tx('slugify')">Slugify</button>
+        <button class="t-btn t-content" onclick="tx('csvTable')">CSV → Table</button>
+        <button class="t-btn t-content" onclick="tx('jsonPretty')">Pretty JSON</button>
+        <button class="t-btn t-content" onclick="tx('jsonMin')">Minify JSON</button>
+        <button class="t-btn t-content" onclick="tx('countWords')">Word count by line</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="output-header">
+        <div class="section-label" style="margin:0;">Output</div>
+        <button class="btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('txOut').textContent)">⎘ Copy output</button>
+      </div>
+      <div class="output-box" id="txOut">Transform result appears here…</div>
+    </div>
+  </div>
+
+  <!-- ══════════════ COMPARE ══════════════ -->
+  <div id="tab-compare" class="panel">
+    <div class="split-grid">
+      <div>
+        <div class="section-label" style="color:var(--rose);">Original</div>
+        <textarea class="t-area" id="cmpA" rows="8" placeholder="Paste original text…" oninput="diff()"></textarea>
+      </div>
+      <div>
+        <div class="section-label" style="color:var(--emerald);">Modified</div>
+        <textarea class="t-area" id="cmpB" rows="8" placeholder="Paste modified text…" oninput="diff()"></textarea>
+      </div>
+    </div>
+    <div class="diff-toolbar">
+      <select class="fmt-select" id="diffMode" onchange="diff()">
+        <option value="lines">Line diff</option>
+        <option value="words">Word diff</option>
+        <option value="chars">Char diff</option>
+      </select>
+      <span id="diffBadge" style="font-size:12px;color:var(--text3);">—</span>
+    </div>
+    <div class="output-box diff-out" id="diffOut" style="min-height:160px;"></div>
+    <div class="compare-stats">
+      <div class="metric-card mc-emerald"><div class="metric-label">Added</div><div class="metric-value mv-emerald" id="cAdded">—</div></div>
+      <div class="metric-card mc-rose"><div class="metric-label">Removed</div><div class="metric-value mv-rose" id="cRemoved">—</div></div>
+      <div class="metric-card mc-cyan"><div class="metric-label">Similarity</div><div class="metric-value mv-cyan" id="cSim">—</div></div>
+      <div class="metric-card mc-violet"><div class="metric-label">Levenshtein</div><div class="metric-value mv-violet" id="cLev">—</div></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ ENCODE ══════════════ -->
+  <div id="tab-encode" class="panel">
+    <div class="section">
+      <div class="section-label">Input</div>
+      <textarea class="t-area" id="encIn" rows="5" placeholder="Type or paste text to encode / decode…"></textarea>
+    </div>
+    <div class="encode-grid">
+      <button class="t-btn" onclick="enc('b64e')" style="border-color:rgba(99,102,241,.5);color:var(--indigo-l);">Base64 encode</button>
+      <button class="t-btn" onclick="enc('b64d')" style="border-color:rgba(99,102,241,.5);color:var(--indigo-l);">Base64 decode</button>
+      <button class="t-btn" onclick="enc('urle')" style="border-color:rgba(34,211,238,.4);color:var(--cyan);">URL encode</button>
+      <button class="t-btn" onclick="enc('urld')" style="border-color:rgba(34,211,238,.4);color:var(--cyan);">URL decode</button>
+      <button class="t-btn" onclick="enc('htmle')" style="border-color:rgba(245,158,11,.45);color:var(--amber);">HTML entities encode</button>
+      <button class="t-btn" onclick="enc('htmld')" style="border-color:rgba(245,158,11,.45);color:var(--amber);">HTML entities decode</button>
+      <button class="t-btn" onclick="enc('hex')"  style="border-color:rgba(168,85,247,.45);color:var(--violet);">→ Hex</button>
+      <button class="t-btn" onclick="enc('hexd')" style="border-color:rgba(168,85,247,.45);color:var(--violet);">← Hex decode</button>
+      <button class="t-btn" onclick="enc('bin')"  style="border-color:rgba(249,115,22,.4);color:var(--orange);">→ Binary</button>
+      <button class="t-btn" onclick="enc('rot13')" style="border-color:rgba(16,185,129,.4);color:var(--emerald);">ROT-13</button>
+      <button class="t-btn" onclick="enc('morse')" style="border-color:rgba(16,185,129,.4);color:var(--emerald);">→ Morse code</button>
+      <button class="t-btn" onclick="enc('sha256')" style="border-color:rgba(244,63,94,.4);color:var(--rose);">SHA-256 hash</button>
+      <button class="t-btn" onclick="enc('jwt')"   style="border-color:rgba(244,63,94,.4);color:var(--rose);">Decode JWT</button>
+      <button class="t-btn" onclick="enc('charcode')" style="border-color:rgba(148,163,184,.3);color:var(--text2);">→ Char codes</button>
+    </div>
+    <div class="section">
+      <div class="output-header">
+        <div class="section-label" style="margin:0;">Output</div>
+        <button class="btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('encOut').textContent)">⎘ Copy</button>
+      </div>
+      <div class="output-box" id="encOut">Result appears here…</div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SEARCH ══════════════ -->
+  <div id="tab-search" class="panel">
+    <div class="section">
+      <div class="section-label">Text</div>
+      <textarea class="t-area" id="srchText" rows="7" placeholder="Paste your text here…" oninput="search()"></textarea>
+    </div>
+    <div class="search-row">
+      <input class="s-input" type="text" id="srchQ" placeholder="Search for…" oninput="search()">
+      <input class="s-input" type="text" id="srchR" placeholder="Replace with…">
+      <button class="btn-sm accent" onclick="doReplace()">Replace all</button>
+      <label class="toggle"><input type="checkbox" id="srchRegex" onchange="search()"> Regex</label>
+      <label class="toggle"><input type="checkbox" id="srchCase" onchange="search()"> Case-sensitive</label>
+      <label class="toggle"><input type="checkbox" id="srchWhole" onchange="search()"> Whole word</label>
+    </div>
+    <div class="search-stats" id="srchStats"></div>
+    <div class="output-box" id="srchOut" style="min-height:100px;white-space:pre-wrap;word-break:break-word;"></div>
+
+    <div class="section" style="margin-top:14px;">
+      <div class="output-header">
+        <div class="section-label" style="margin:0;">After replace</div>
+        <button class="btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('srchROut').textContent)">⎘ Copy</button>
+      </div>
+      <div class="output-box" id="srchROut" style="min-height:60px;"></div>
+    </div>
+  </div>
+
+</div><!-- end .app -->
+
+<script>
+// ──────────── Data ────────────
+const POSITIVE = new Set(['good','great','excellent','amazing','wonderful','fantastic','love','best','perfect','happy','joy','beautiful','awesome','outstanding','superb','brilliant','positive','success','helpful','easy','fast','clear','nice','fun','exciting','impressive','strong','smart','creative','effective','reliable','kind','generous','friendly','warm','delight','enjoy','appreciate','thankful','pleased','satisfied','beautiful','wonderful']);
+const NEGATIVE = new Set(['bad','terrible','awful','horrible','poor','hate','worst','difficult','hard','slow','boring','disappointing','weak','fail','error','wrong','broken','annoying','frustrating','useless','waste','problem','issue','bug','terrible','stupid','ridiculous','unacceptable','harmful','dangerous','sad','angry','upset','disappointed','unhappy','miserable','pathetic','dumb','absurd']);
+const STOPS = new Set(['the','a','an','and','or','but','in','on','at','to','for','of','with','by','from','is','it','that','this','was','are','be','as','have','had','has','not','do','did','will','would','could','should','may','might','can','am','were','been','being','their','they','them','these','those','its','our','we','us','you','your','he','she','him','his','her','i','me','my','all','each','both','few','more','most','other','some','such','no','nor','so','yet','than','when','then','if','just','also','very','quite']);
+const MORSE_MAP = {A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.', ' ':'/'};
+
+let mainText = '';
+
+// ──────────── Tab switching ────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'transform' && !document.getElementById('transformInput').value && mainText)
+    document.getElementById('transformInput').value = mainText;
+}
+
+function showEditorTab(tab, btn) {
+  document.querySelectorAll('.etab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (tab === 'edit') {
+    document.getElementById('editPane').style.display = '';
+    document.getElementById('previewPane').style.display = 'none';
+  } else {
+    document.getElementById('editPane').style.display = 'none';
+    document.getElementById('previewPane').style.display = '';
+    renderPreview();
+  }
+}
+
+// ──────────── Format detection ────────────
+function detectFmt(t) {
+  const s = t.trim();
+  if (!s) return 'plain';
+  if (s.startsWith('{') || s.startsWith('[')) { try { JSON.parse(s); return 'json'; } catch(e){} }
+  if (s.startsWith('<') && (s.includes('</') || s.includes('/>'))) {
+    if (/<!doctype|<html/i.test(s)) return 'html';
+    return 'xml';
+  }
+  if (/^---/.test(s)) return 'yaml';
+  const lines = s.split('\n');
+  if (lines.length > 1 && lines.slice(0,5).filter(l=>l.includes(',')).length >= Math.min(lines.length,3)) return 'csv';
+  if (/^#{1,6}\s|\*\*|^\*\s|^\[.+\]\(.+\)|^```/m.test(s)) return 'markdown';
+  if (/^\s*(def |function |class |const |let |var |import |from |#include|public |private |<\?php)/m.test(s)) return 'code';
+  return 'plain';
+}
+
+const FMT_CLASSES = {plain:'fb-plain',markdown:'fb-markdown',json:'fb-json',csv:'fb-csv',html:'fb-html',xml:'fb-xml',yaml:'fb-yaml',code:'fb-code'};
+const FMT_LABELS  = {plain:'● Plain Text',markdown:'● Markdown',json:'● JSON',csv:'● CSV',html:'● HTML',xml:'● XML',yaml:'● YAML',code:'● Code'};
+
+// ──────────── Main analyze ────────────
+function analyze() {
+  const raw = document.getElementById('mainInput').value;
+  mainText = raw;
+  const override = document.getElementById('fmtOverride').value;
+  const fmt = override === 'auto' ? detectFmt(raw) : override;
+
+  const badge = document.getElementById('detectedBadge');
+  badge.className = 'fmt-badge ' + (FMT_CLASSES[fmt] || 'fb-plain');
+  badge.textContent = FMT_LABELS[fmt] || '● ' + fmt;
+
+  const words = raw.match(/\b\w+\b/g) || [];
+  const lines = raw.split('\n');
+  const sents = raw.split(/[.!?]+/).filter(s=>s.trim().length>2);
+  const bytes = new TextEncoder().encode(raw).length;
+  const readMin = Math.max(1, Math.round(words.length / 200));
+
+  document.getElementById('sWords').textContent = words.length.toLocaleString() + ' words';
+  document.getElementById('sChars').textContent = raw.length.toLocaleString() + ' chars';
+  document.getElementById('sLines').textContent = lines.length.toLocaleString() + ' lines';
+  document.getElementById('sSents').textContent = sents.length + ' sentences';
+  document.getElementById('sRead').textContent  = '~' + readMin + ' min read';
+  document.getElementById('sBytes').textContent = bytes.toLocaleString() + ' bytes';
+
+  if (!raw.trim()) { document.getElementById('analysisPanels').style.display = 'none'; return; }
+  document.getElementById('analysisPanels').style.display = '';
+
+  const uniq = new Set(words.map(w=>w.toLowerCase())).size;
+  const paras = raw.split(/\n\s*\n/).filter(p=>p.trim()).length;
+  const avgWL = words.length ? (words.reduce((s,w)=>s+w.length,0)/words.length).toFixed(1) : 0;
+  const avgSL = sents.length ? Math.round(words.length/sents.length) : 0;
+
+  document.getElementById('metricsGrid').innerHTML = [
+    {l:'Words',     v:words.length.toLocaleString(), s:'total',               cl:'mc-indigo',cv:'mv-indigo'},
+    {l:'Unique',    v:uniq.toLocaleString(),          s:words.length?Math.round(uniq/words.length*100)+'% diversity':'', cl:'mc-cyan',cv:'mv-cyan'},
+    {l:'Sentences', v:sents.length,                  s:'avg '+avgSL+' words/sent',   cl:'mc-emerald',cv:'mv-emerald'},
+    {l:'Paragraphs',v:paras,                         s:'text blocks',         cl:'mc-amber',cv:'mv-amber'},
+    {l:'Avg word',  v:avgWL,                         s:'characters long',     cl:'mc-violet',cv:'mv-violet'},
+    {l:'Read time', v:'~'+readMin+'m',               s:'at 200 wpm',          cl:'mc-rose',cv:'mv-rose'},
+  ].map(m=>`<div class="metric-card ${m.cl}"><div class="metric-label">${m.l}</div><div class="metric-value ${m.cv}">${m.v}</div><div class="metric-sub">${m.s}</div></div>`).join('');
+
+  // Top words
+  const freq = {};
+  words.forEach(w=>{const lw=w.toLowerCase();if(!STOPS.has(lw)&&lw.length>2)freq[lw]=(freq[lw]||0)+1;});
+  const top = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxF = top[0]?.[1]||1;
+  const barColors = ['#6366f1','#22d3ee','#10b981','#f59e0b','#a855f7','#f43f5e','#f97316','#818cf8'];
+  document.getElementById('freqPanel').innerHTML = top.map(([w,c],i)=>
+    `<div class="freq-row"><span class="freq-word">${w}</span><div class="freq-track"><div class="freq-fill" style="width:${Math.round(c/maxF*100)}%;background:${barColors[i%barColors.length]};"></div></div><span class="freq-count">${c}</span></div>`
+  ).join('') || '<div class="empty">Not enough unique words</div>';
+
+  // Readability
+  const syl = w=>{w=w.toLowerCase();let c=0,p=false;for(let ch of w){const v='aeiouy'.includes(ch);if(v&&!p)c++;p=v;}return Math.max(1,c);};
+  const totSyl = words.reduce((s,w)=>s+syl(w),0);
+  const fkG = sents.length&&words.length ? Math.max(0,Math.round(0.39*(words.length/sents.length)+11.8*(totSyl/words.length)-15.59)) : 0;
+  const fkE = sents.length&&words.length ? Math.min(100,Math.max(0,Math.round(206.835-1.015*(words.length/sents.length)-84.6*(totSyl/words.length)))) : 0;
+  const gradeStr = g=>g<=6?'Elementary':g<=8?'Middle school':g<=12?'High school':g<=16?'College':'Graduate+';
+  const easeStr  = e=>e>=90?'Very easy':e>=70?'Easy':e>=60?'Standard':e>=50?'Fairly difficult':e>=30?'Difficult':'Very difficult';
+  document.getElementById('readPanel').innerHTML = [
+    ['FK Grade',`Grade ${fkG}`],['Reading ease',`${fkE} — ${easeStr(fkE)}`],
+    ['Audience',gradeStr(fkG)],['Avg sentence',`${avgSL} words`],
+    ['Syl/word',words.length?(totSyl/words.length).toFixed(1):'—'],
+  ].map(([k,v])=>`<div class="ri"><span class="ri-key">${k}</span><span class="ri-val">${v}</span></div>`).join('');
+
+  // Sentiment
+  let pos=0,neg=0,neu=0;
+  words.forEach(w=>{const lw=w.toLowerCase();POSITIVE.has(lw)?pos++:NEGATIVE.has(lw)?neg++:neu++;});
+  const tot=words.length||1;
+  const sentLabel = pos>neg?'Positive':neg>pos?'Negative':'Neutral';
+  const sentCls   = pos>neg?'sent-positive':neg>pos?'sent-negative':'sent-neutral';
+  document.getElementById('sentPanel').innerHTML =
+    `<span class="sent-badge ${sentCls}">${sentLabel}</span>
+     <div class="sent-row"><span class="sent-label">Positive</span><div class="sent-track"><div class="sent-fill sf-green" style="width:${Math.round(pos/tot*100)}%"></div></div><span class="sent-count">${pos}</span></div>
+     <div class="sent-row"><span class="sent-label">Negative</span><div class="sent-track"><div class="sent-fill sf-red"   style="width:${Math.round(neg/tot*100)}%"></div></div><span class="sent-count">${neg}</span></div>
+     <div class="sent-row"><span class="sent-label">Neutral</span><div class="sent-track"><div class="sent-fill sf-gray"  style="width:${Math.round(neu/tot*100)}%"></div></div><span class="sent-count">${neu}</span></div>`;
+
+  // Format details
+  let fd = '';
+  if (fmt==='json'){try{const p=JSON.parse(raw);const k=typeof p==='object'&&p?Object.keys(p).length:0;fd=`<div class="ri"><span class="ri-key">Type</span><span class="ri-val">${Array.isArray(p)?'Array':'Object'}</span></div><div class="ri"><span class="ri-key">Top-level keys</span><span class="ri-val">${k}</span></div><div class="ri"><span class="ri-key">Valid JSON</span><span class="ri-val" style="color:var(--emerald)">✓ Yes</span></div>`;}catch(e){fd=`<div class="ri"><span class="ri-key">Valid JSON</span><span class="ri-val" style="color:var(--rose)">✗ ${e.message.slice(0,40)}</span></div>`;}}
+  else if(fmt==='csv'){const r=raw.trim().split('\n');const c=r[0].split(',').length;fd=`<div class="ri"><span class="ri-key">Rows</span><span class="ri-val">${r.length-1}</span></div><div class="ri"><span class="ri-key">Columns</span><span class="ri-val">${c}</span></div>`;}
+  else if(fmt==='markdown'){const h1=(raw.match(/^# /mg)||[]).length;const h2=(raw.match(/^## /mg)||[]).length;const lk=(raw.match(/\[.+?\]\(.+?\)/g)||[]).length;const cb=(raw.match(/```[\s\S]*?```/g)||[]).length;fd=`<div class="ri"><span class="ri-key">H1 headings</span><span class="ri-val">${h1}</span></div><div class="ri"><span class="ri-key">H2 headings</span><span class="ri-val">${h2}</span></div><div class="ri"><span class="ri-key">Links</span><span class="ri-val">${lk}</span></div><div class="ri"><span class="ri-key">Code blocks</span><span class="ri-val">${cb}</span></div>`;}
+  else if(fmt==='html'){const tags=(raw.match(/<[a-z][a-z0-9]*/gi)||[]).map(t=>t.toLowerCase());const tc={};tags.forEach(t=>tc[t]=(tc[t]||0)+1);const top5=Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,5);fd=`<div class="ri"><span class="ri-key">Total elements</span><span class="ri-val">${tags.length}</span></div>`+top5.map(([t,c])=>`<div class="ri"><span class="ri-key" style="font-family:monospace">${t}</span><span class="ri-val">${c}</span></div>`).join('');}
+  else{const urls=(raw.match(/https?:\/\/[^\s]+/g)||[]).length;const em=(raw.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g)||[]).length;const nums=(raw.match(/\b\d+\b/g)||[]).length;fd=`<div class="ri"><span class="ri-key">URLs</span><span class="ri-val">${urls}</span></div><div class="ri"><span class="ri-key">Emails</span><span class="ri-val">${em}</span></div><div class="ri"><span class="ri-key">Numbers</span><span class="ri-val">${nums}</span></div>`;}
+  document.getElementById('fmtPanel').innerHTML = fd;
+
+  // Char breakdown
+  const let_  = (raw.match(/[a-zA-Z]/g)||[]).length;
+  const up_   = (raw.match(/[A-Z]/g)||[]).length;
+  const lo_   = (raw.match(/[a-z]/g)||[]).length;
+  const dig_  = (raw.match(/\d/g)||[]).length;
+  const sp_   = (raw.match(/ /g)||[]).length;
+  const punc_ = (raw.match(/[^\w\s]/g)||[]).length;
+  const tileColors = ['#6366f1','#818cf8','#22d3ee','#f59e0b','#10b981','#f43f5e'];
+  document.getElementById('charGrid').innerHTML = [
+    ['Letters',let_],['Uppercase',up_],['Lowercase',lo_],['Digits',dig_],['Spaces',sp_],['Punctuation',punc_]
+  ].map(([l,v],i)=>`<div class="char-tile"><div class="char-tile-val" style="color:${tileColors[i]}">${v.toLocaleString()}</div><div class="char-tile-lbl">${l}</div></div>`).join('');
+
+  // Keyword density
+  const d3 = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const maxD = d3[0]?.[1]||1;
+  document.getElementById('densityPanel').innerHTML = d3.map(([w,c])=>
+    `<div class="freq-row"><span class="freq-word">${w}</span><div class="freq-track"><div class="freq-fill" style="width:${Math.round(c/maxD*100)}%;background:linear-gradient(90deg,var(--violet-d),var(--violet));"></div></div><span class="freq-count">${(c/words.length*100).toFixed(1)}%</span></div>`
+  ).join('') || '<div class="empty">Type more text</div>';
+}
+
+// ──────────── Preview ────────────
+function renderPreview() {
+  const raw = document.getElementById('mainInput').value;
+  const override = document.getElementById('fmtOverride').value;
+  const fmt = override === 'auto' ? detectFmt(raw) : override;
+  const pane = document.getElementById('previewPane');
+  if (fmt==='json') {
+    try { pane.innerHTML = `<pre>${syntaxJSON(JSON.stringify(JSON.parse(raw),null,2))}</pre>`; }
+    catch(e) { pane.innerHTML = `<pre style="color:var(--rose)">${esc(raw)}</pre>`; }
+  } else if (fmt==='markdown') {
+    pane.innerHTML = md2html(raw);
+  } else if (fmt==='csv') {
+    pane.innerHTML = csvTable(raw);
+  } else {
+    pane.innerHTML = `<pre>${esc(raw)}</pre>`;
+  }
+}
+
+function syntaxJSON(s) {
+  return s.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+    if (/^"/.test(m)) return /:$/.test(m) ? `<span class="json-key">${m}</span>` : `<span class="json-str">${m}</span>`;
+    if (/true|false/.test(m)) return `<span class="json-bool">${m}</span>`;
+    if (/null/.test(m)) return `<span class="json-null">${m}</span>`;
+    return `<span class="json-num">${m}</span>`;
+  });
+}
+function md2html(t) {
+  return t.replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^# (.+)$/gm,'<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/\[(.+?)\]\((.+?)\)/g,'<a href="$2">$1</a>').replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/^> (.+)$/gm,'<blockquote style="border-left:3px solid var(--indigo);padding-left:12px;color:var(--text2);">$1</blockquote>')
+    .replace(/\n\n/g,'<br><br>');
+}
+function csvTable(t) {
+  const rows = t.trim().split('\n').map(r=>r.split(',').map(c=>c.trim()));
+  if (!rows.length) return '';
+  return `<table><thead><tr>${rows[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ──────────── Transform ────────────
+function syncTx() {}
+function tx(type) {
+  const inp = document.getElementById('transformInput').value || mainText;
+  if (!inp) { document.getElementById('txOut').textContent = 'No input text provided.'; return; }
+  const ws = inp.trim().split(/\s+/);
+  let out = inp;
+  if (type==='upper') out=inp.toUpperCase();
+  else if(type==='lower') out=inp.toLowerCase();
+  else if(type==='title') out=inp.replace(/\b\w/g,c=>c.toUpperCase());
+  else if(type==='sentence') out=inp.charAt(0).toUpperCase()+inp.slice(1).toLowerCase();
+  else if(type==='camel') out=ws.map((w,i)=>i===0?w.toLowerCase():w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join('');
+  else if(type==='pascal') out=ws.map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join('');
+  else if(type==='snake') out=inp.trim().replace(/[\s\-\.]+/g,'_').replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase();
+  else if(type==='kebab') out=inp.trim().replace(/[\s\_\.]+/g,'-').replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase();
+  else if(type==='constant') out=inp.trim().replace(/[\s\-\.]+/g,'_').replace(/([a-z])([A-Z])/g,'$1_$2').toUpperCase();
+  else if(type==='alternate') out=[...inp].map((c,i)=>i%2===0?c.toLowerCase():c.toUpperCase()).join('');
+  else if(type==='trim') out=inp.split('\n').map(l=>l.trim()).join('\n');
+  else if(type==='collapse') out=inp.replace(/[ \t]+/g,' ').trim();
+  else if(type==='removeBlanks') out=inp.split('\n').filter(l=>l.trim()).join('\n');
+  else if(type==='sortAZ') out=inp.split('\n').sort((a,b)=>a.localeCompare(b)).join('\n');
+  else if(type==='sortZA') out=inp.split('\n').sort((a,b)=>b.localeCompare(a)).join('\n');
+  else if(type==='dedupe') out=[...new Set(inp.split('\n'))].join('\n');
+  else if(type==='reverse') out=[...inp].reverse().join('');
+  else if(type==='reverseLines') out=inp.split('\n').reverse().join('\n');
+  else if(type==='shuffle'){const ls=inp.split('\n');for(let i=ls.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ls[i],ls[j]]=[ls[j],ls[i]];}out=ls.join('\n');}
+  else if(type==='numberLines') out=inp.split('\n').map((l,i)=>`${i+1}. ${l}`).join('\n');
+  else if(type==='wrap80'){out=inp.split('\n').map(l=>{let res='',cur='';l.split(' ').forEach(w=>{if((cur+' '+w).trim().length>80){res+=cur+'\n';cur=w;}else{cur=(cur?cur+' ':'')+w;}});return res+cur;}).join('\n');}
+  else if(type==='stripHtml') out=inp.replace(/<[^>]+>/g,'');
+  else if(type==='stripMd') out=inp.replace(/#{1,6}\s|[*_`~>]+|\[(.+?)\]\(.+?\)/g,'$1').trim();
+  else if(type==='extractUrls') out=(inp.match(/https?:\/\/[^\s]+/g)||[]).join('\n')||'No URLs found.';
+  else if(type==='extractEmails') out=(inp.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g)||[]).join('\n')||'No emails found.';
+  else if(type==='extractNums') out=(inp.match(/-?\d+(?:\.\d+)?/g)||[]).join('\n')||'No numbers found.';
+  else if(type==='slugify') out=inp.toLowerCase().replace(/[^a-z0-9\s-]/g,'').trim().replace(/\s+/g,'-');
+  else if(type==='csvTable'){try{out=csvTable(inp);}catch(e){out='Invalid CSV.';}}
+  else if(type==='jsonPretty'){try{out=JSON.stringify(JSON.parse(inp),null,2);}catch(e){out='Invalid JSON: '+e.message;}}
+  else if(type==='jsonMin'){try{out=JSON.stringify(JSON.parse(inp));}catch(e){out='Invalid JSON: '+e.message;}}
+  else if(type==='countWords') out=inp.split('\n').map((l,i)=>`Line ${i+1} (${l.match(/\b\w+\b/g)?.length||0} words): ${l}`).join('\n');
+  document.getElementById('txOut').textContent = out;
+}
+
+// ──────────── Diff ────────────
+function diff() {
+  const a = document.getElementById('cmpA').value;
+  const b = document.getElementById('cmpB').value;
+  if (!a && !b) { document.getElementById('diffOut').innerHTML=''; return; }
+  const mode = document.getElementById('diffMode').value;
+  const aArr = mode==='lines'?a.split('\n'):mode==='words'?a.split(/\s+/):[...a];
+  const bArr = mode==='lines'?b.split('\n'):mode==='words'?b.split(/\s+/):[...b];
+
+  const dp=Array.from({length:aArr.length+1},()=>new Array(bArr.length+1).fill(0));
+  for(let i=1;i<=aArr.length;i++) for(let j=1;j<=bArr.length;j++) dp[i][j]=aArr[i-1]===bArr[j-1]?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);
+  const result=[];let i=aArr.length,j=bArr.length;
+  while(i>0||j>0){
+    if(i>0&&j>0&&aArr[i-1]===bArr[j-1]){result.unshift({t:'same',v:aArr[i-1]});i--;j--;}
+    else if(j>0&&(i===0||dp[i][j-1]>=dp[i-1][j])){result.unshift({t:'add',v:bArr[j-1]});j--;}
+    else{result.unshift({t:'remove',v:aArr[i-1]});i--;}
+  }
+
+  let added=0,removed=0,same=0;
+  result.forEach(d=>{if(d.t==='add')added++;else if(d.t==='remove')removed++;else same++;});
+  const sim = result.length?Math.round(same/result.length*100):100;
+  const lev = levDist(a,b);
+
+  document.getElementById('cAdded').textContent = added;
+  document.getElementById('cRemoved').textContent = removed;
+  document.getElementById('cSim').textContent = sim+'%';
+  document.getElementById('cLev').textContent = lev.toLocaleString();
+  document.getElementById('diffBadge').textContent = `+${added} added  −${removed} removed  ${sim}% similar`;
+  document.getElementById('diffBadge').style.color = added===0&&removed===0 ? 'var(--emerald)' : 'var(--amber)';
+  document.getElementById('diffOut').innerHTML = result.map(d=>
+    `<div class="diff-line ${d.t==='add'?'diff-add':d.t==='remove'?'diff-remove':'diff-same'}">${d.t==='add'?'+ ':d.t==='remove'?'- ':'  '}${esc(d.v)}</div>`
+  ).join('');
+}
+function levDist(a,b){const m=a.length,n=b.length;if(m===0)return n;if(n===0)return m;const d=Array.from({length:m+1},(_,i)=>[i,...new Array(n)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=a[i-1]===b[j-1]?d[i-1][j-1]:1+Math.min(d[i-1][j],d[i][j-1],d[i-1][j-1]);return d[m][n];}
+
+// ──────────── Encode ────────────
+async function enc(type) {
+  const inp = document.getElementById('encIn').value;
+  const out = document.getElementById('encOut');
+  if (!inp) { out.textContent = 'Enter some text above first.'; return; }
+  try {
+    if (type==='b64e') out.textContent = btoa(unescape(encodeURIComponent(inp)));
+    else if(type==='b64d') out.textContent = decodeURIComponent(escape(atob(inp)));
+    else if(type==='urle') out.textContent = encodeURIComponent(inp);
+    else if(type==='urld') out.textContent = decodeURIComponent(inp);
+    else if(type==='htmle') out.textContent = inp.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    else if(type==='htmld'){const el=document.createElement('div');el.innerHTML=inp;out.textContent=el.textContent;}
+    else if(type==='hex') out.textContent=[...new TextEncoder().encode(inp)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+    else if(type==='hexd') out.textContent=new TextDecoder().decode(new Uint8Array(inp.trim().split(/\s+/).map(h=>parseInt(h,16))));
+    else if(type==='bin') out.textContent=[...new TextEncoder().encode(inp)].map(b=>b.toString(2).padStart(8,'0')).join(' ');
+    else if(type==='rot13') out.textContent=inp.replace(/[a-zA-Z]/g,c=>String.fromCharCode(c.charCodeAt(0)+(c.toLowerCase()<'n'?13:-13)));
+    else if(type==='morse') out.textContent=[...inp.toUpperCase()].map(c=>MORSE_MAP[c]||c).join(' ');
+    else if(type==='charcode') out.textContent=[...inp].map(c=>c.charCodeAt(0)).join(' ');
+    else if(type==='sha256'){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(inp));out.textContent=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+    else if(type==='jwt'){const parts=inp.split('.');if(parts.length!==3){out.textContent='Not a valid JWT (needs 3 parts).';return;}const pad=s=>s+'='.repeat((4-s.length%4)%4);const h=JSON.parse(atob(pad(parts[0].replace(/-/g,'+').replace(/_/g,'/'))));const p=JSON.parse(atob(pad(parts[1].replace(/-/g,'+').replace(/_/g,'/'))));out.textContent='Header:\n'+JSON.stringify(h,null,2)+'\n\nPayload:\n'+JSON.stringify(p,null,2)+'\n\nSignature: [present, not verified]';}
+  } catch(e) { out.textContent = 'Error: ' + e.message; }
+}
+
+// ──────────── Search ────────────
+function search() {
+  const text = document.getElementById('srchText').value;
+  const q    = document.getElementById('srchQ').value;
+  const regex = document.getElementById('srchRegex').checked;
+  const cs    = document.getElementById('srchCase').checked;
+  const whole = document.getElementById('srchWhole').checked;
+  if (!q||!text){document.getElementById('srchStats').textContent='';document.getElementById('srchOut').textContent=text;return;}
+  let pattern = regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  if (whole&&!regex) pattern = '\\b'+pattern+'\\b';
+  let re;
+  try { re = new RegExp(pattern, cs?'g':'gi'); }
+  catch(e){document.getElementById('srchStats').textContent='Invalid regex: '+e.message;return;}
+  const matches = text.match(re)||[];
+  document.getElementById('srchStats').textContent = matches.length
+    ? `${matches.length} match${matches.length!==1?'es':''} found`
+    : 'No matches found.';
+  const highlighted = esc(text).replace(
+    new RegExp(esc(regex?q:q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')), cs?'g':'gi'),
+    m=>`<mark class="hit">${m}</mark>`
+  );
+  document.getElementById('srchOut').innerHTML = highlighted;
+}
+function doReplace() {
+  const text = document.getElementById('srchText').value;
+  const q    = document.getElementById('srchQ').value;
+  const r    = document.getElementById('srchR').value;
+  const regex = document.getElementById('srchRegex').checked;
+  const cs    = document.getElementById('srchCase').checked;
+  if (!q) return;
+  try {
+    const re = new RegExp(regex?q:q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), cs?'g':'gi');
+    document.getElementById('srchROut').textContent = text.replace(re,r);
+  } catch(e){document.getElementById('srchROut').textContent='Error: '+e.message;}
+}
+
+// ──────────── Helpers ────────────
+function loadSample() {
+  document.getElementById('mainInput').value = `# Multi-Format Text Analyzer
+
+Welcome to this **powerful** and *beautiful* tool for analyzing text in multiple formats.
+
+## Key Features
+
+- Automatic format detection for Markdown, JSON, CSV, HTML, XML, YAML, and code
+- Comprehensive word count, readability, and sentiment analysis
+- Text transformation with 30+ operations
+- Side-by-side diff comparison with Levenshtein distance
+- Encoding utilities: Base64, URL, Hex, SHA-256, JWT, Morse code
+- Smart search and replace with regex support
+
+## Why Use It?
+
+Text analysis helps you understand your content better. Whether you are writing a blog post, reviewing code, or processing data, knowing the structure and quality of your text is *essential*.
+
+The tool is great, fast, and incredibly easy to use. It provides excellent insights into your writing style and content quality.
+
+Visit https://example.com for more information or contact support@example.com for help.`;
+  analyze();
+}
+function clearAll() {
+  document.getElementById('mainInput').value = '';
+  mainText = '';
+  analyze();
+}
+function copyMain() { navigator.clipboard.writeText(document.getElementById('mainInput').value); }
+
+analyze();
+</script>
+</body>
+</html>
